@@ -195,3 +195,16 @@ body{font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans K
 .snow #street::after{background:radial-gradient(circle,#fff 0 2.2px,transparent 3px) 0 0/58px 60px,radial-gradient(circle,#ffffffb0 0 1.6px,transparent 2.4px) 26px 34px/74px 60px;animation:fall 5s linear infinite}
 @keyframes fall{to{transform:translateY(60px)}}
 @media (prefers-reduced-motion:reduce){#gifts svg,.rain #street::after,.snow #street::after{animation:none}}
+/* 0.3: 긴 카드가 위에서 잘리지 않게, 글자 대비, 별, 꾸미기 */
+#ov{place-items:start center}#ov>*{margin-block:auto}#ov.title{align-items:stretch}#ov.title>*{margin-block:auto 0}
+:root{--btn:#bf2d5c}.fin .big,.shop button{background:var(--btn)}.fin .big:hover{background:#a3224c}#goal.done i{background:#2c7a52}
+#gifts{z-index:0}
+.in h3{font-size:16px;font-weight:900;margin-top:4px}
+.stars{font-size:15px;font-weight:700}.stars i{font-style:normal;font-size:30px;line-height:1;color:#ffffff38;margin:0 2px}.stars i.on{color:var(--moon);text-shadow:0 0 14px #ffeeb5aa}.stars b{display:block;margin-top:3px}
+.fin .two{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;width:100%}.fin .two:empty{display:none}
+.d-awn #awning{background:repeating-linear-gradient(90deg,#2f8fb5 0 30px,var(--milk) 30px 60px)}.d-awn .pole{background:#2f8fb5}
+.d-neon #sign{background:#1d1038;color:#ffd6ea;box-shadow:0 0 0 2px #ff6fae,0 0 16px 3px #ff4f9a;text-shadow:0 0 9px #ff6fae}
+.d-star #street::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,#fff 0 1.3px,#0000 2px) 0 0/47px 61px,radial-gradient(circle,#ffeeb5 0 1.8px,#0000 2.6px) 19px 27px/83px 71px;-webkit-mask:linear-gradient(#000 40%,#0000 72%);mask:linear-gradient(#000 40%,#0000 72%)}
+#deco{position:absolute;inset:0;pointer-events:none;z-index:2}#deco svg{position:absolute;display:none;overflow:visible}
+.d-lamp #deco .lamp{display:block;width:26px;top:34px;left:12px}.d-cat #deco .cat{display:block;width:46px;right:14px;bottom:-1px}
+.home #deco{display:none}
