@@ -17,7 +17,7 @@ const DAYS=[ // len 하루 길이(초), gap 손님 간격(초), goal 목표
   {len:70,gap:5.6,goal:95000,t:'도깨비 오는 날',s:'밤이 깊으면 도깨비가 들러요. 마음에 들면 음식값을 세 배로 내고 가요.',i:'dokkaebi'},
 ];
 function dayOf(d){if(d<=DAYS.length)return DAYS[d-1];
-  const k=d-DAYS.length;return{len:75,gap:Math.max(3.4,5.6-k*.22),goal:Math.round((95000+14000*k**.75)/1000)*1000,t:'',s:pick(['손님이 어제보다 많이 올 것 같아요.','오늘은 달이 밝아서 손님이 늦게까지 와요.','단골손님이 친구를 데려온대요.']),i:'tteok'}}
+  const k=d-DAYS.length;const w=SKY[(k*5)%SKY.length];return{len:75,goal:Math.round((95000+11000*k**.7)*(w.goal||1)/1000)*1000,t:w.t,s:w.s,i:w.i,base:1,gap:Math.max(3.4,5.6-k*.22)*(w.gap||1)}}
 const TYPES={
   student:{w:p=>5*(1-p)+.8,like:{tteok:5,eomuk:3,sundae:1},kinds:[1,2],pat:32,tip:.8,yay:['내일 친구들 데려올게요!','와, 진짜 맛있어요','한 접시 더 먹고 싶다'],boo:['학원 늦었어요…','그냥 편의점 갈래']},
   uncle:{w:p=>S.day<3?0:.6+5*p,like:{sundae:4,eomuk:4,tteok:2},kinds:[1,3],pat:29,tip:1.5,yay:['하루 피로가 싹 풀리네!','사장님, 잔돈은 됐어요','국물이 끝내주네'],boo:['막차 시간이라…','허허, 다음에 오지 뭐']},
@@ -28,32 +28,34 @@ const NAMES={student:'중학생',uncle:'아저씨',dog:'강아지',dokkaebi:'도
 
 /* ───────── 저장 ───────── */
 const KEY='dalbit1',HC=()=>window.HC||{};
-const S={day:1,coin:0,best:0,mute:false,up:{pan:0,fire:0,warm:0,tray:0,bench:0,light:0}};
+const S={day:1,coin:0,best:0,miss:0,mute:false,story:{student:0,uncle:0,dog:0,dokkaebi:0},up:{pan:0,fire:0,warm:0,tray:0,bench:0,light:0}};
 (function load(){try{const o=JSON.parse(localStorage.getItem(KEY));if(!o)return;
   const int=(v,m)=>Number.isFinite(v)?clamp(Math.floor(v),0,m):0;
-  S.day=Math.max(1,int(o.day,9999));S.coin=int(o.coin,1e12);S.best=int(o.best,1e12);S.mute=!!o.mute;
+  S.day=Math.max(1,int(o.day,9999));S.coin=int(o.coin,1e12);S.best=int(o.best,1e12);S.miss=int(o.miss,5);S.mute=!!o.mute;
+  for(const k in STORY)S.story[k]=int(o.story&&o.story[k],STORY[k].s.length);
   for(const k in GEAR)S.up[k]=int(o.up&&o.up[k],GEAR[k].c.length)}catch(e){}})();
 function save(){const t=JSON.stringify(S);try{localStorage.setItem(KEY,t)}catch(e){}if(HC().save)HC().save(KEY,t)}
 const gear=k=>GEAR[k].v[S.up[k]];
 const buzz=t=>{if(HC().buzz)HC().buzz(t)};
 
 /* ───────── 소리 ───────── */
-let AC,bgm=null;
-function audio(){if(S.mute||document.hidden)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();return AC}catch(e){return null}}
+let AC,bgm=null,hush=false; // hush: 휴대폰 무음 모드(원스토어판이 알려 준다)
+function audio(){if(S.mute||hush||document.hidden)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();return AC}catch(e){return null}}
 function tone(f,d=.12,type='triangle',v=.12,at=0,to){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d)}
 function hiss(d=.4,v=.2,f=3500){const a=audio();if(!a)return;const b=a.createBuffer(1,Math.floor(a.sampleRate*d),a.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*(1-i/x.length);const s=a.createBufferSource(),q=a.createBiquadFilter(),g=a.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;g.gain.value=v;s.connect(q).connect(g).connect(a.destination);s.start()}
 const SFX={pour:()=>{tone(280,.16,'sine',.14,0,520);hiss()},chop:()=>{tone(190,.05,'square',.09);hiss(.06,.3,1800)},plop:()=>tone(420,.12,'sine',.16,0,180),ready:()=>tone(1175,.14,'sine',.07),out:()=>{tone(660,.09);tone(880,.12,'triangle',.12,.07)},no:()=>tone(170,.12,'square',.05),coin:(n=0)=>{const k=2**(Math.min(n,8)/12);tone(988*k,.08,'square',.05);tone(1319*k,.25,'square',.05,.08)},bad:()=>tone(300,.4,'sawtooth',.06,0,110),woof:()=>{tone(330,.09,'sawtooth',.08,0,190);tone(360,.1,'sawtooth',.08,.15,190)},warn:()=>{tone(740,.08,'square',.04);tone(740,.08,'square',.04,.14)},bell:()=>[659,784,988,1319].forEach((f,i)=>tone(f,.3,'triangle',.12,i*.13)),magic:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.22,'sine',.12,i*.07)),buy:()=>{tone(523,.1);tone(784,.2,'triangle',.12,.09)}};
 // 배경 음악은 장사하는 동안만. 화면이 가려지면 바로 멈춘다
-function music(on){if(!bgm){if(!on||S.mute)return;bgm=new Audio('bgm.m4a');bgm.loop=true;bgm.volume=.35}
-  if(on&&!S.mute&&!document.hidden){const p=bgm.play();if(p)p.catch(()=>{})}else bgm.pause()}
+function music(on){if(!bgm){if(!on||S.mute||hush)return;bgm=new Audio('bgm.m4a');bgm.loop=true;bgm.volume=.35}
+  if(on&&!S.mute&&!hush&&!document.hidden){const p=bgm.play();if(p)p.catch(()=>{})}else bgm.pause()}
 
 /* ───────── 상태 ───────── */
-let mode='title',G,D,seen=false;
+let mode='title',G,D,W={},seen=false;
 const potBox=$('#pot'),sks=[...document.querySelectorAll('.sk')];
 // pan.ph: 0 빈 판, 1 끓이는 중, 2 완성, 3 눌어붙음 / pot.ph: 0 빈 자리, 1 데우는 중, 2 완성
 function reset(){
-  D=dayOf(S.day);
-  G={time:D.len,sales:0,tips:0,served:0,lost:0,combo:0,top:0,sold:{tteok:0,sundae:0,eomuk:0},next:.6,guest:S.day>=4,pan:{ph:0,t:0,left:0,serv:gear('pan'),wet:0,z:''},chop:0,pot:[0,1,2,3].map(()=>({ph:0,t:0,need:gear('fire')})),tray:[],cust:[null,null,null]};
+  D={...dayOf(S.day)};if(S.miss)D.goal=Math.round(D.goal*(1-.08*S.miss)/1000)*1000; // 못 채우면 다음 도전은 8%씩, 많아야 40% 낮춘다
+  const sk=W=D.base?SKY[((S.day-DAYS.length)*5)%SKY.length]:{};app.classList.toggle('rain',sk.c==='rain');app.classList.toggle('snow',sk.c==='snow');drawGifts();
+  G={time:D.len,sales:0,tips:0,served:0,lost:0,combo:0,top:0,sold:{tteok:0,sundae:0,eomuk:0},next:.6,guest:S.day>=4?W.moon||1:0,fans:new Set(),pan:{ph:0,t:0,left:0,serv:gear('pan'),wet:0,z:''},chop:0,pot:[0,1,2,3].map(()=>({ph:0,t:0,need:gear('fire')})),tray:[],cust:[null,null,null]};
   document.querySelectorAll('.slot').forEach(s=>s.innerHTML='');
   $('#counter').classList.toggle('two',S.day<2);$('#sun').hidden=S.day<2;
   $('#tray').style.gridTemplateColumns=`repeat(${gear('tray')},1fr)`;
@@ -122,11 +124,11 @@ function serve(i,only){
   if(c.order.every(o=>o.got===o.n)){
     const T=TYPES[c.type],dk=c.type==='dokkaebi';
     if(c.good&&c.p/c.max>.4){G.combo++;G.top=Math.max(G.top,G.combo)}else G.combo=0;
-    let tip=c.good?(c.sum*.15*T.tip+(c.p/c.max>.5?500:0))*gear('light'):0;
+    let tip=c.good?(c.sum*.15*T.tip+(c.p/c.max>.5?500:0))*gear('light')*(W.tip||1):0;
     if(G.combo>1)tip+=Math.min(G.combo-1,6)*300;          // 빠르게 이어 대접하면 덤
     if(dk)tip+=c.sum*2;
     tip=Math.round(tip/100)*100;const all=Math.round(c.sum/100)*100+tip,before=G.sales;
-    G.sales+=all;G.tips+=tip;G.served++;money();float(c.el,'+'+won(all),'g');SFX.coin(G.combo);buzz('tap');
+    G.sales+=all;G.tips+=tip;G.served++;if(c.good)G.fans.add(c.type);money();float(c.el,'+'+won(all),'g');SFX.coin(G.combo);buzz('tap');
     if(G.combo>1)float($('#sign'),`${G.combo}명 연속 만족!`,'c');
     if(dk)SFX.magic();if(c.type==='dog')SFX.woof();
     if(before<D.goal&&G.sales>=D.goal){SFX.bell();buzz('success');float($('#hint'),'오늘 목표 달성!','g')}
@@ -147,14 +149,14 @@ function drawOrder(c){c.el.querySelector('.ord').innerHTML=c.order.map(o=>`<span
 function weighted(o){let r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0),k;for(k in o){r-=o[k];if(r<=0)break}return k}
 function spawn(){
   const free=[0,1,2].filter(i=>!G.cust[i]);if(!free.length)return false;
-  const i=pick(free),p=1-G.time/D.len,ws={};for(const t in TYPES)ws[t]=TYPES[t].w(p);
-  let type=weighted(ws);if(G.guest&&p>.45){type='dokkaebi';G.guest=false}
+  const i=pick(free),p=1-G.time/D.len,ws={};for(const t in TYPES)ws[t]=TYPES[t].w(p)*(W.w&&W.w[t]||1);
+  let type=weighted(ws);if(G.guest&&p>(G.guest>1?.25:W.moon?.65:.45)){type='dokkaebi';G.guest--}
   if(S.day===1&&!G.served&&!G.cust.some(Boolean))type='student';
-  const T=TYPES[type],like={...T.like},order=[];if(S.day<2)delete like.sundae;
+  const T=TYPES[type],like={...T.like},order=[];if(S.day<2)delete like.sundae;for(const k in W.like||{})if(like[k])like[k]*=W.like[k];
   const first=S.day===1&&G.time>D.len-12,max0=Object.keys(like).length;
   const kinds=first?1:Math.min(max0,S.day<3?Math.min(2,T.kinds[1]):T.kinds[0]+Math.floor(Math.random()*(T.kinds[1]-T.kinds[0]+1)));
   for(let n=0;n<kinds;n++){const k=first?'tteok':weighted(like);delete like[k];order.push({k,got:0,n:type==='dog'||first?1:k==='eomuk'?1+Math.floor(Math.random()*3):Math.random()<.12+.15*p?2:1})}
-  const max=(T.pat+kinds*3-5*p)*gear('bench')*(S.day===1?1.6:1),c={type,order,p:max,max,sum:0,good:true,bye:0,mood:'ok'};
+  const max=(T.pat+kinds*3-5*p)*gear('bench')*(S.day===1?1.6:1)*(W.pat||1),c={type,order,p:max,max,sum:0,good:true,bye:0,mood:'ok'};
   c.el=document.createElement('button');c.el.className='cust '+type;c.el.dataset.c=i;c.el.setAttribute('aria-label',NAMES[type]+' 손님에게 건네기');
   c.el.innerHTML=`<div class="bub"><div class="ord"></div><div class="pat"><i></i></div></div>${personSVG(type)}`;
   c.bar=c.el.querySelector('.pat i');drawOrder(c);$('#queue').children[i].replaceChildren(c.el);G.cust[i]=c;
@@ -166,8 +168,8 @@ press($('#bpan'),tapPan);press($('#bbroth'),tapBroth);press($('#bsun'),tapSun);
 sks.forEach((e,i)=>press(e,()=>tapSk(i)));
 press($('#tray'),e=>{const b=e.target.closest('[data-t]');if(b)tapTray(+b.dataset.t)});
 press($('#queue'),e=>{const b=e.target.closest('.cust');if(b)serve(+b.dataset.c)});
-const muteIcon=()=>{$('#bmute').innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/>${S.mute?'<path d="M17 10l4 4M21 10l-4 4"/>':'<path d="M17 9q3 3 0 6"/>'}</svg>`;$('#bmute').setAttribute('aria-label',S.mute?'소리 켜기':'소리 끄기')};
-$('#bmute').onclick=()=>{S.mute=!S.mute;save();muteIcon();music(mode==='play')};
+const muteIcon=()=>{$('#bmute').innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/>${S.mute||hush?'<path d="M17 10l4 4M21 10l-4 4"/>':'<path d="M17 9q3 3 0 6"/>'}</svg>`;$('#bmute').setAttribute('aria-label',S.mute||hush?'소리 켜기':'소리 끄기')};
+$('#bmute').onclick=()=>{if(hush)hush=false;else S.mute=!S.mute;save();muteIcon();music(mode==='play')};
 $('#bpause').onclick=()=>pause();
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();music(false);if(AC)AC.suspend()}else{if(AC&&!S.mute)AC.resume();music(mode==='play')}});
 
@@ -199,7 +201,7 @@ function tick(dt){
   if(p.ph===1){p.t+=dt;if(p.t>=gear('fire')){p.ph=2;p.left=p.serv;p.wet=1;SFX.ready();drawPan()}else paintPan()}
   else if(p.ph===2){const was=p.wet;p.wet-=dt/DRY;if(p.wet<=0){p.ph=3;SFX.bad();buzz('error');drawPan()}else{if(was>=THICK&&p.wet<THICK)SFX.warn();paintPan()}}
   G.pot.forEach((s,i)=>{if(s.ph!==1)return;s.t+=dt;if(s.t>=s.need){s.ph=2;SFX.ready();drawSk(i)}else s.fk.setAttribute('fill',mix(RAW,s.t/s.need))});
-  let cooled=false;for(const f of G.tray)if(f.k==='eomuk'&&f.heat>0){f.heat-=dt/gear('warm');if(f.heat<=0){f.heat=0;cooled=true}else if(f.bar)f.bar.style.transform=`scaleX(${f.heat})`}
+  let cooled=false;for(const f of G.tray)if(f.k==='eomuk'&&f.heat>0){f.heat-=dt*(W.cool||1)/gear('warm');if(f.heat<=0){f.heat=0;cooled=true}else if(f.bar)f.bar.style.transform=`scaleX(${f.heat})`}
   if(cooled){drawTray();SFX.no()}
   G.cust.forEach((c,i)=>{if(!c)return;
     if(c.bye){c.bye-=dt;if(c.bye<=0){c.el.remove();G.cust[i]=null}return}
@@ -215,8 +217,8 @@ function loop(t){const dt=Math.min(.1,(t-last)/1000||0);last=t;if(mode==='play')
 function card(top,body){ov.className='';ov.innerHTML=`<div class="card"><div class="top">${top}</div><div class="in">${body}</div></div>`;ov.hidden=false;ov.scrollTop=0}
 function title(){mode="title";music(false);reset();app.classList.add("home");$("#dusk").style.opacity=.45;$("#moon").style.cssText="left:76%;top:20%";ov.className="title";
   ov.innerHTML=`<div class="fin"><h1>달빛<br>떡볶이</h1><p>해 지면 여는 분홍 포장마차</p><div class="duo">${personSVG('dokkaebi')}${personSVG('dog')}</div>
-  <button class="big" id="go">${S.day>1?S.day+'일째 장사하기':'포장마차 열기'}</button>${S.day>1?'<button class="line" id="shop">장비 가게</button>':''}${HC().board&&S.best?'<button class="line" id="rank">순위 보기</button>':''}</div>`;
-  ov.hidden=false;$('#go').onclick=ready;if($('#shop'))$('#shop').onclick=shop;if($('#rank'))$('#rank').onclick=()=>HC().board()}
+  <button class="big" id="go">${S.day>1?S.day+'일째 장사하기':'포장마차 열기'}</button>${S.day>1?'<button class="line" id="shop">장비 가게</button>':''}${Object.values(S.story).some(Boolean)?'<button class="line" id="book">단골 수첩</button>':''}${HC().board&&S.best?'<button class="line" id="rank">순위 보기</button>':''}</div>`;
+  ov.hidden=false;$('#go').onclick=ready;if($('#shop'))$('#shop').onclick=shop;if($('#book'))$('#book').onclick=book;if($('#rank'))$('#rank').onclick=()=>HC().board()}
 function ready(){mode="ready";app.classList.remove("home");reset();
   card(`<p>${S.day}일째</p><h2>${D.t||'오늘도 문 엽니다'}</h2>`,`<div class="news">${D.i==='dokkaebi'?personSVG('dokkaebi'):icon(D.i)}<p>${D.s}</p></div><p class="goalp">오늘 목표 <b>${won(D.goal)}</b></p><button class="big" id="go">장사 시작</button>`);$('#go').onclick=start}
 function pause(){if(mode!=='play')return;mode='pause';music(false);
@@ -225,17 +227,29 @@ function pause(){if(mode!=='play')return;mode='pause';music(false);
 function resume(){mode='play';ov.hidden=true;music(true)}
 function finish(){
   mode='end';music(false);SFX.bell();const v=G.sales,ok=v>=D.goal,rec=v>S.best,day=S.day;
-  S.coin+=v;if(rec){S.best=v;if(HC().score)HC().score(v)}if(ok)S.day++;save();
+  const tale=openTale();S.coin+=v;if(rec){S.best=v;if(HC().score)HC().score(v)}if(ok){S.day++;S.miss=0}else S.miss=Math.min(5,S.miss+1);save();
   ov.className='end';
   ov.innerHTML=`<div class="fin"><div class="full"><span>${day}일째 번 돈</span><span id="total">0원</span><span>${rec&&day>1?'최고 기록!':ok?'목표 달성':'목표 '+won(D.goal)}</span></div>
   <h2>${ok?pick(['오늘도 잘 팔았어요!','달도 쉬어 간 든든한 하루!','골목이 들썩였어요!']):`목표까지 ${won(D.goal-v)} 모자랐어요`}</h2>
   <div class="rows"><span>만족한 손님 ${G.served}명</span><span>그냥 간 손님 ${G.lost}명</span>${G.top>1?`<span>연속 만족 ${G.top}명</span>`:''}<span>팁과 덤 ${won(G.tips)}</span></div>
-  ${ok?'':'<p>번 돈은 그대로 모였어요. 장비를 사고 다시 해 보세요.</p>'}
+  ${ok?'':'<p>번 돈은 그대로 모였어요. 다음 장사는 목표가 조금 낮아져요.</p>'}
+  ${tale?taleHTML(tale):''}
   <button class="big" id="go">장비 가게로</button><button class="line" id="brag">친구에게 자랑하기</button><p class="note" id="note" role="status"></p></div>`;
   ov.hidden=false;ov.scrollTop=0;$('#go').onclick=shop;$('#brag').onclick=()=>brag(day,v);
   const el=$('#total'),t0=performance.now();
   if(calm){el.textContent=won(v);return}
   (function up(){const k=Math.min(1,(performance.now()-t0)/1100);el.textContent=won(k===1?v:Math.round(v*(1-(1-k)**3)/100)*100);if(k<1&&el.isConnected)requestAnimationFrame(up)})()}
+// 만족하고 간 손님 가운데 사연이 가장 덜 열린 사람 것을 하나 연다
+function openTale(){
+  const k=[...G.fans].filter(k=>S.story[k]<STORY[k].s.length).sort((a,b)=>S.story[a]-S.story[b])[0];if(!k)return null;
+  const n=S.story[k]++,end=S.story[k]===STORY[k].s.length;if(end)S.coin+=GIFT;return{k,n,end}}
+function taleHTML(o){return`<div class="tale"><span class="who">${personSVG(o.k)}</span><div><b>${NAMES[o.k]} 이야기 ${o.n+1}/${STORY[o.k].s.length}</b><p>${STORY[o.k].s[o.n]}</p>${o.end?`<p class="got">선물로 ${STORY[o.k].gift}${josa(STORY[o.k].gift)} ${won(GIFT)}을 받았어요</p>`:''}</div></div>`}
+const josa=w=>(w.charCodeAt(w.length-1)-44032)%28?'과':'와';
+function drawGifts(){$('#gifts').innerHTML=Object.keys(STORY).filter(k=>S.story[k]===STORY[k].s.length).map(k=>`<svg viewBox="0 0 32 32" role="img" aria-label="${STORY[k].gift}">${GIFTS[k]}</svg>`).join('')}
+function book(){mode='book';app.classList.remove('home');
+  card('<p>단골 수첩</p><h2>손님 이야기</h2>',Object.keys(STORY).map(k=>{const n=S.story[k],a=STORY[k].s;
+    return`<section class="page"><div class="tale"><span class="who ${n?'':'dark'}">${personSVG(k)}</span><div><b>${n?NAMES[k]:'아직 모르는 손님'} ${n}/${a.length}</b><p>${n?a[0]:'만족하고 가면 이야기를 들을 수 있어요.'}</p></div></div>${n>1?`<ol start="2">${a.slice(1,n).map(x=>`<li>${x}</li>`).join('')}</ol>`:''}${n===a.length?`<p class="got">받은 선물: ${STORY[k].gift}</p>`:''}</section>`}).join('')+'<button class="big" id="go">덮기</button>');
+  $('#go').onclick=title}
 function brag(day,v){
   const text=`달빛 떡볶이 ${day}일째에 ${won(v)} 벌었어요. 나보다 많이 팔 수 있어요?`,n=$('#note'),bad=e=>{if(!e||e.name!=='AbortError')n.textContent='보내는 창이 열리지 않았어요. 다시 눌러 주세요.'};
   if(HC().share)HC().share(text).then(null,bad);else if(navigator.share)navigator.share({text}).then(null,bad);
@@ -250,4 +264,5 @@ function shop(){mode="shop";app.classList.remove("home");
 window.GAME_BACK=()=>{if(mode==='play'){pause();return true}if(mode==='pause'){resume();return true}if(mode==="title"){bye();return true}if(mode==="bye"){title();return true}title();return true};
 function bye(){mode="bye";app.classList.remove("home");card("<h2>포장마차를 닫을까요?</h2>","<p>번 돈과 장비는 그대로 남아 있어요.</p><button class=\"big\" id=\"go\">더 놀기</button><button class=\"sub\" id=\"out\">나가기</button>");$("#go").onclick=title;$("#out").onclick=()=>{if(HC().close)HC().close()}}
 
+window.hostSilent=v=>{hush=v;muteIcon();music(mode==='play')};
 muteIcon();title();requestAnimationFrame(loop);

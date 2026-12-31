@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#5a1535">
+<title>달빛 떡볶이</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <span id="clock"></span><span id="money"></span>
+    <button class="hb" id="bmute" aria-label="소리 켜고 끄기"></button>
+    <button class="hb" id="bpause" aria-label="일시정지"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+  </header>
+  <div id="goal"><i></i><span id="goalt"></span></div>
+  <section id="street">
+    <div id="dusk"></div><div id="moon"></div>
+    <svg id="city" viewBox="0 0 1100 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+    <div id="glow"></div>
+    <div id="queue"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+    <i class="pole l"></i><i class="pole r"></i><div id="bulbs"></div><div id="awning"></div><div id="gifts"></div><div id="sign">달빛 떡볶이</div>
+  </section>
+  <section id="counter">
+    <div id="tray"></div>
+    <div id="hint" aria-live="polite"></div>
+    <div class="st" id="pan">
+      <button id="bpan"></button>
+      <button id="bbroth"><svg viewBox="0 0 42 38" aria-hidden="true"><path d="M33 3L25 20" stroke="#8d93a3" stroke-width="4" stroke-linecap="round"/><path d="M5 18h24q0 13-12 13T5 18z" fill="#8d93a3"/><ellipse cx="17" cy="18" rx="12" ry="4" fill="#f0c46c"/><path d="M8 33v3M16 34v3M24 33v3" stroke="#d9952e" stroke-width="3" stroke-linecap="round"/></svg>육수 붓기</button>
+    </div>
+    <div class="st" id="sun"><span class="name">순대</span><button id="bsun"></button></div>
+    <div class="st" id="pot"><span class="name">어묵</span><button class="sk"></button><button class="sk"></button><button class="sk"></button><button class="sk"></button></div>
+  </section>
+  <div id="ov"></div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
