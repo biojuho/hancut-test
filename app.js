@@ -3,7 +3,7 @@
   var C = window.CARDS, KEY = 'hancut1', root = document.getElementById('app');
   var store = read();
   var q = new URLSearchParams(location.search);
-  var pageCard = +document.documentElement.dataset.card || 0;      // 카드 링크로 열면 1~7
+  var pageCard = +(document.documentElement.dataset.card || q.get('c')) || 0; if (!C[pageCard - 1]) pageCard = 0;      // 카드 링크로 열면 1~7
   var got = pageCard > 0;                                          // 받은 사람 화면
   var today = dayNo();
   var ORD = ['', '첫', '두', '세', '네', '다섯', '여섯', '일곱'];
@@ -114,7 +114,12 @@
       log(kind + '_끝', c.n); draft = { name: '', pick: 0, own: '' };
       history.replaceState({ v: 'done', n: c.n }, ''); draw({ v: 'done', n: c.n });
     }
-    if (navigator.share) {
+    if (window.HC) {                                               // 토스 앱 안: 토스 공유 링크와 공유 창을 쓴다
+      window.HC.share(c.n, text).then(ok, function () {
+        log(kind + '_실패', c.n);
+        warn.textContent = '보내는 창이 열리지 않았어요. 한 번 더 눌러 주세요.';
+      });
+    } else if (navigator.share) {
       navigator.share({ text: text, url: url }).then(ok, function (e) {
         log(kind + '_취소', c.n);
         warn.textContent = e && e.name === 'AbortError' ? '아직 보내지 않았어요. 다시 누르면 보낼 수 있어요.' : '보내는 창이 열리지 않았어요. 한 번 더 눌러 주세요.';
@@ -128,12 +133,12 @@
   }
   function done(c) {
     show([el('div', { class: 'pad' }, [
-      el('h1', { text: '보내기를 마쳤어요', style: 'margin-top:28px' }),
+      el('h1', { text: '받는 분을 골라 보내셨나요?', style: 'margin-top:28px' }),
       el('p', { class: 'sub', text: today < C.length ? '다음 이야기는 내일 아침에 나와요.' : '일곱 번째 아침까지 다 보셨어요.' }),
       el('button', { class: 'go', text: '다른 분께도 보내기', onclick: function () { log('또보내기', c.n); go('send', c.n); } }),
       el('button', { class: 'second', text: '오늘 카드로', onclick: function () { go('card', today); } }),
-      el('h2', { text: '내일 쉽게 찾으려면' }),
-      el('p', { text: '크롬이나 사파리로 열고 메뉴에서 「홈 화면에 추가」를 눌러 두세요.' })
+      !window.HC && el('h2', { text: '내일 쉽게 찾으려면' }),
+      !window.HC && el('p', { text: '크롬이나 사파리로 열고 메뉴에서 「홈 화면에 추가」를 눌러 두세요.' })
     ])]);
   }
   function past() {
